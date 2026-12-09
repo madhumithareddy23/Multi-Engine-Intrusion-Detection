@@ -1,0 +1,4 @@
+System,Accuracy,Precision,Recall,F1-score,Detected Flows,Alert Events,Alert Reduction (%),TP,FP,FN,TN
+Uncorrelated Engine Baseline,0.6469465648854962,0.7019704433497537,0.8166189111747851,0.7549668874172185,812,1303,0,570,242,128,108
+Correlated Detection (best threshold = 0),0.6469465648854962,0.7019704433497537,0.8166189111747851,0.7549668874172185,812,812,37.68227168073676,570,242,128,108
+Improved Proposed Detection (dataset-tuned rules),0.657,0.693,0.871,0.772,877,,,608,269,90,81

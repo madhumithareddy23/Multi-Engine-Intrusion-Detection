@@ -1,0 +1,31 @@
+# IDE settings
+.vscode/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Temporary files
+tempCodeRunnerFile.py
+
+# Datasets
+/datasets/
+/raw_data/
+/processed_data/
+
+# Internal project documentation
+FEATURE_ADDITIONS.md
+PRESENTATION_NOTES.md
+PRESENTATION_NOTES.pdf
+
+# Virtual environments
+venv/
+.venv/
+
+# Sensitive configuration
+.env
+.env.*
+
+# System files
+.DS_Store
+Thumbs.db
