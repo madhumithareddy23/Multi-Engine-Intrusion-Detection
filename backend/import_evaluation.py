@@ -14,18 +14,27 @@ def import_evaluation():
 
     evaluation = load_evaluation()
 
-    summary = evaluation["summary"]
-
     alerts_by_stage = {
+
         stage: load_alerts(stage)
+
         for stage in [
             "raw",
             "correlated",
             "prioritized"
         ]
+
     }
 
+    return store_evaluation(
+        evaluation,
+        alerts_by_stage
+    )
 
+
+def store_evaluation(evaluation, alerts_by_stage):
+
+    summary = evaluation["summary"]
     # Verify alert counts before importing
 
     for stage, key in [

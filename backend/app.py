@@ -14,10 +14,12 @@ from mysql_service import (
 )
 
 from rules_api import rules_api
-
+from upload_api import upload_api
 app = Flask(__name__)
 CORS(app)
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 app.register_blueprint(rules_api)
+app.register_blueprint(upload_api)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(BASE_DIR, "data") + os.sep
