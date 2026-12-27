@@ -116,3 +116,31 @@ CREATE TABLE IF NOT EXISTS alert_records (
 
 
 SHOW TABLES;
+
+-- 5. CUSTOM ALERT TRIAGE RULES
+
+CREATE TABLE IF NOT EXISTS custom_rules (
+
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    name VARCHAR(100) NOT NULL,
+
+    destination_port SMALLINT UNSIGNED NULL,
+
+    min_severity DOUBLE NOT NULL,
+
+    min_engines TINYINT UNSIGNED NOT NULL,
+
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at DATETIME(6) NOT NULL,
+
+    updated_at DATETIME(6) NOT NULL,
+
+    CHECK (min_severity BETWEEN 1 AND 4),
+
+    CHECK (min_engines BETWEEN 1 AND 3),
+
+    CHECK (enabled IN (0, 1))
+
+) ENGINE=InnoDB;

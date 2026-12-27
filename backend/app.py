@@ -5,12 +5,19 @@ import json
 from datetime import datetime
 from threading import Lock
 import os
-from data_service import (
-    load_evaluation,
-    load_alerts
+from mysql.connector import Error as MySQLError
+
+from mysql_service import (
+    get_evaluation,
+    get_alerts,
+    get_analysis_runs
 )
+
+from rules_api import rules_api
+
 app = Flask(__name__)
 CORS(app)
+app.register_blueprint(rules_api)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(BASE_DIR, "data") + os.sep
@@ -263,7 +270,28 @@ def network_stats():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 # =============================================
-# VERSION 2 EVALUATION API
+# VALIDATE ANALYSIS RUN ID
+# =============================================
+
+def requested_run_id():
+
+    value = request.args.get("run_id")
+
+    if value is None:
+
+        return None
+
+    run_id = int(value)
+
+    if not 1 <= run_id <= 2**64 - 1:
+
+        raise ValueError("Invalid run ID")
+
+    return run_id
+
+
+# =============================================
+# VERSION 2 MYSQL EVALUATION API
 # =============================================
 
 @app.route("/api/v2/evaluation", methods=["GET"])
@@ -271,18 +299,39 @@ def evaluation_v2():
 
     try:
 
-        return jsonify(load_evaluation())
+        run_id = requested_run_id()
 
-    except (FileNotFoundError, ValueError):
+    except ValueError:
 
         return jsonify({
-            "error": "Evaluation data unavailable or inconsistent.",
-            "message": "Run the detection and evaluation pipeline."
+            "error": "Invalid run ID"
+        }), 400
+
+    try:
+
+        return jsonify(
+            get_evaluation(run_id)
+        )
+
+    except LookupError:
+
+        return jsonify({
+            "error": "Analysis run not found"
+        }), 404
+
+    except MySQLError:
+
+        app.logger.exception(
+            "Unable to retrieve evaluation"
+        )
+
+        return jsonify({
+            "error": "Database unavailable"
         }), 503
 
 
 # =============================================
-# VERSION 2 ALERTS API
+# VERSION 2 MYSQL ALERTS API
 # =============================================
 
 @app.route("/api/v2/alerts", methods=["GET"])
@@ -305,18 +354,67 @@ def alerts_v2():
 
     try:
 
-        alerts = load_alerts(stage)
+        run_id = requested_run_id()
+
+    except ValueError:
 
         return jsonify({
-            "stage": stage,
-            "count": len(alerts),
-            "alerts": alerts
+            "error": "Invalid run ID"
+        }), 400
+
+    try:
+
+        return jsonify(
+            get_alerts(stage, run_id)
+        )
+
+    except LookupError:
+
+        return jsonify({
+            "error": "Analysis run not found"
+        }), 404
+
+    except MySQLError:
+
+        app.logger.exception(
+            "Unable to retrieve alerts"
+        )
+
+        return jsonify({
+            "error": "Database unavailable"
+        }), 503
+
+
+# =============================================
+# VERSION 2 ANALYSIS HISTORY API
+# =============================================
+
+@app.route("/api/v2/runs", methods=["GET"])
+def analysis_runs_v2():
+
+    try:
+
+        runs = get_analysis_runs()
+
+        return jsonify({
+
+            "source": "mysql",
+
+            "count": len(runs),
+
+            "runs": runs
+
         })
 
-    except (FileNotFoundError, ValueError):
+    except MySQLError:
+
+        app.logger.exception(
+            "Unable to retrieve analysis history"
+        )
 
         return jsonify({
-            "error": "Alert data unavailable"
+            "error": "Database unavailable"
         }), 503
+    
 if __name__ == "__main__":
     app.run(debug=True)
