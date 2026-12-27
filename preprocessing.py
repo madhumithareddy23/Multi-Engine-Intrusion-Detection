@@ -1,38 +1,30 @@
+from pathlib import Path
+
 import pandas as pd
 import numpy as np
-# Load datasets
-monday = pd.read_csv("raw_data/monday.csv")
-thursday = pd.read_csv("raw_data/thursday_web.csv")
-friday = pd.read_csv("raw_data/friday_portscan.csv")
-# Remove leading/trailing spaces from column names
-monday.columns = monday.columns.str.strip()
-thursday.columns = thursday.columns.str.strip()
-friday.columns = friday.columns.str.strip()
 
-print("Monday dataset shape:", monday.shape)
-print("Thursday dataset shape:", thursday.shape)
-print("Friday dataset shape:", friday.shape)
-print("\nMonday dataset preview:")
-print(monday.head())
+# 1. Project directories
 
-print("\nThursday dataset preview:")
-print(thursday.head())
+BASE_DIR = Path(__file__).resolve().parent
+RAW_DIR = BASE_DIR / "raw_data"
+OUTPUT_DIR = BASE_DIR / "processed_data_v2"
 
-print("\nFriday dataset preview:")
-print(friday.head())
-# Remove leading/trailing spaces from column names
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+# 2. Configuration
 
 SAMPLE_SIZE = 350
-monday_sample = monday.sample(n=SAMPLE_SIZE, random_state=42)
-thursday_sample = thursday.sample(n=SAMPLE_SIZE, random_state=42)
-friday_sample = friday.sample(n=SAMPLE_SIZE, random_state=42)
-print("Monday sample shape:", monday_sample.shape)
-print("Thursday sample shape:", thursday_sample.shape)
-print("Friday sample shape:", friday_sample.shape)
-print(monday_sample.head())
-print(thursday_sample.head())
-print(friday_sample.head())
-selected_columns = [
+RANDOM_STATE = 42
+
+DATASETS = {
+    "monday": "monday.csv",
+    "thursday_web": "thursday_web.csv",
+    "friday_portscan": "friday_portscan.csv"
+}
+
+# 3. Selected network features
+
+FEATURES = [
     "Destination Port",
     "Flow Duration",
     "Total Fwd Packets",
@@ -42,41 +34,144 @@ selected_columns = [
     "Flow IAT Mean",
     "Flow IAT Std"
 ]
-monday_sample = monday_sample[selected_columns]
-thursday_sample = thursday_sample[selected_columns]
-friday_sample = friday_sample[selected_columns]
-print(monday_sample.columns)
-print(thursday_sample.columns)
-print(friday_sample.columns)
-print("\nChecking missing values (NaN):")
-print(monday_sample.isnull().sum())
-print(thursday_sample.isnull().sum())
-print(friday_sample.isnull().sum())
-print("\nChecking infinite values:")=
-print(np.isinf(monday_sample).sum())
-print(np.isinf(thursday_sample).sum())
-print(np.isinf(friday_sample).sum())
-monday_sample.replace([np.inf, -np.inf], np.nan, inplace=True)
-thursday_sample.replace([np.inf, -np.inf], np.nan, inplace=True)
-friday_sample.replace([np.inf, -np.inf], np.nan, inplace=True)
 
-monday_sample.dropna(inplace=True)
-thursday_sample.dropna(inplace=True)
-friday_sample.dropna(inplace=True)
-print("\nFinal dataset sizes after cleaning:")
-print("Monday:", monday_sample.shape)
-print("Thursday:", thursday_sample.shape)
-print("Friday:", friday_sample.shape)
+REQUIRED_COLUMNS = FEATURES + ["Label"]
 
-monday_sample.reset_index(drop=True, inplace=True)
-thursday_sample.reset_index(drop=True, inplace=True)
-friday_sample.reset_index(drop=True, inplace=True)
+all_processed_data = []
 
-monday_sample["Label"] = "BENIGN"
-thursday_sample["Label"] = "WEB_ATTACK"
-friday_sample["Label"] = "PORTSCAN"
+# 4. Process each dataset
 
+for name, filename in DATASETS.items():
 
-monday_sample.to_csv("processed_data/monday_clean.csv", index=False)
-thursday_sample.to_csv("processed_data/thursday_web_clean.csv", index=False)
-friday_sample.to_csv("processed_data/friday_portscan_clean.csv", index=False)
+    print("\nProcessing:", filename)
+
+    file_path = RAW_DIR / filename
+
+    df = pd.read_csv(
+        file_path,
+        usecols=lambda col: col.strip() in REQUIRED_COLUMNS,
+        encoding="utf-8-sig",
+        encoding_errors="replace",
+        low_memory=False
+    )
+
+    df.columns = df.columns.str.strip()
+
+    # Validate required columns
+
+    missing_columns = [
+        col for col in REQUIRED_COLUMNS
+        if col not in df.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing columns in {filename}: {missing_columns}"
+        )
+
+    print("Original records:", len(df))
+
+    # 5. Random sampling
+
+    sample = df.sample(
+        n=min(SAMPLE_SIZE, len(df)),
+        random_state=RANDOM_STATE
+    ).copy()
+
+    # 6. Preserve source information
+
+    sample["source_row"] = sample.index
+    sample["source_file"] = filename
+
+    sample["flow_id"] = (
+        name + ":" + sample["source_row"].astype(str)
+    )
+
+    # 7. Convert features to numeric values
+
+    for col in FEATURES:
+        sample[col] = pd.to_numeric(
+            sample[col],
+            errors="coerce"
+        )
+
+    # 8. Clean invalid values
+
+    sample[FEATURES] = sample[FEATURES].replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
+
+    sample["Label"] = (
+        sample["Label"].astype("string").str.strip()
+    )
+
+    sample = sample.dropna(
+        subset=REQUIRED_COLUMNS
+    )
+
+    sample = sample[
+        sample["Label"].ne("")
+    ].copy()
+
+    # 9. Preserve genuine ground-truth labels
+
+    sample["GT"] = (
+        sample["Label"].str.upper() != "BENIGN"
+    ).astype(int)
+
+    sample.reset_index(drop=True, inplace=True)
+
+    # 10. Save processed dataset
+
+    output_path = OUTPUT_DIR / f"{name}_clean.csv"
+
+    sample.to_csv(output_path, index=False)
+
+    all_processed_data.append(sample)
+
+    print("Cleaned records:", len(sample))
+    print("Actual traffic labels:")
+    print(sample["Label"].value_counts())
+
+# 11. Combine processed datasets
+
+combined_df = pd.concat(
+    all_processed_data,
+    ignore_index=True
+)
+
+# Verify unique flow identifiers
+
+assert combined_df["flow_id"].is_unique
+
+combined_df.to_csv(
+    OUTPUT_DIR / "combined_clean.csv",
+    index=False
+)
+
+# 12. Display final summary
+
+print("\n" + "=" * 45)
+print("PREPROCESSING SUMMARY")
+print("=" * 45)
+
+print("Total processed flows:", len(combined_df))
+
+print(
+    "Benign flows:",
+    (combined_df["GT"] == 0).sum()
+)
+
+print(
+    "Attack flows:",
+    (combined_df["GT"] == 1).sum()
+)
+
+print("\nAttack category distribution:")
+print(combined_df["Label"].value_counts())
+
+print("\nMissing values:")
+print(combined_df[FEATURES].isnull().sum().sum())
+
+print("\nSTEP 1 COMPLETED SUCCESSFULLY!")

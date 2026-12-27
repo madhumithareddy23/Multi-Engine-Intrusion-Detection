@@ -29,3 +29,5 @@ venv/
 # System files
 .DS_Store
 Thumbs.db
+
+/processed_data_v2/
