@@ -32,3 +32,9 @@ Thumbs.db
 
 /processed_data_v2/
 /alerts_v2/
+
+# Protect actual database credentials
+/backend/.env
+
+# Allow the example configuration
+!/backend/.env.example
