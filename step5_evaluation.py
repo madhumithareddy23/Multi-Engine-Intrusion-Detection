@@ -1,141 +1,468 @@
+import json
 from pathlib import Path
 
 import pandas as pd
 
-ROOT_DIR = Path(__file__).resolve().parent
-PROCESSED_DATASETS = [
-    ROOT_DIR / "processed_data" / "monday_clean.csv",
-    ROOT_DIR / "processed_data" / "thursday_web_clean.csv",
-    ROOT_DIR / "processed_data" / "friday_portscan_clean.csv",
+from enrich_experiment import enrich_dataset, ALL_FEATURES
+from step3_detection import run_detection
+
+from step4_correlation import (
+    correlate_alerts,
+    evaluate_predictions,
+    print_metrics,
+    AGREEMENT_BONUS
+)
+
+
+# =============================================
+# 1. PROJECT PATHS
+# =============================================
+
+BASE_DIR = Path(__file__).resolve().parent
+
+EXPERIMENT_DIR = (
+    BASE_DIR / "processed_data_v2" / "experiment"
+)
+
+ALERTS_DIR = BASE_DIR / "alerts_v2"
+
+ALERTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# =============================================
+# 2. LOAD TESTING DATASET
+# =============================================
+
+testing_df = pd.read_csv(
+    EXPERIMENT_DIR / "testing.csv"
+)
+
+tuning_ids = pd.read_csv(
+    EXPERIMENT_DIR / "tuning.csv",
+    usecols=["flow_id"]
+)
+
+print("=" * 50)
+print("HELD-OUT TESTING EVALUATION")
+print("=" * 50)
+
+print("Total testing flows:", len(testing_df))
+
+print("\nTesting category distribution:")
+print(testing_df["category"].value_counts())
+
+
+# =============================================
+# 3. VERIFY DATASET SEPARATION
+# =============================================
+
+overlap = set(testing_df["flow_id"]).intersection(
+    set(tuning_ids["flow_id"])
+)
+
+if overlap:
+    raise ValueError(
+        "Tuning and testing datasets overlap!"
+    )
+
+if not testing_df["flow_id"].is_unique:
+    raise ValueError("Duplicate testing flow IDs!")
+
+if not testing_df["GT"].isin([0, 1]).all():
+    raise ValueError("Invalid ground-truth labels!")
+
+if testing_df.empty:
+    raise ValueError("Testing dataset is empty!")
+
+print("\nTuning-testing flow ID overlap:", len(overlap))
+
+
+# =============================================
+# 4. FEATURE ENRICHMENT
+# =============================================
+
+testing_enriched = enrich_dataset(testing_df)
+
+testing_enriched.to_csv(
+    EXPERIMENT_DIR / "testing_enriched.csv",
+    index=False
+)
+
+print("\nTotal testing features:", len(ALL_FEATURES))
+
+
+# =============================================
+# 5. LOAD PREVIOUSLY CALIBRATED THRESHOLDS
+# =============================================
+
+with open(
+    ALERTS_DIR / "engine_thresholds.json",
+    "r"
+) as file:
+    thresholds = json.load(file)
+
+with open(
+    ALERTS_DIR / "correlation_config.json",
+    "r"
+) as file:
+    config = json.load(file)
+
+if config["selected_using"] != "tuning_dataset":
+    raise ValueError("Invalid threshold configuration!")
+
+if float(config["agreement_bonus"]) != AGREEMENT_BONUS:
+    raise ValueError("Agreement bonus has changed!")
+
+severity_threshold = float(
+    config["severity_threshold"]
+)
+
+print("\nFIXED DETECTION CONFIGURATION")
+print("-" * 45)
+
+for name, value in thresholds.items():
+    print(f"{name}: {value:.2f}")
+
+print("Severity threshold:", severity_threshold)
+
+print("Agreement bonus:", AGREEMENT_BONUS)
+
+
+# =============================================
+# 6. RUN MULTI-ENGINE DETECTION
+# =============================================
+
+# Ground-truth labels are excluded from detection.
+
+detection_input = testing_enriched[
+    ["flow_id"] + list(ALL_FEATURES)
+].copy()
+
+engine_alerts = run_detection(
+    detection_input,
+    thresholds
+)
+
+engine_alerts.to_csv(
+    ALERTS_DIR / "test_engine_alerts.csv",
+    index=False
+)
+
+print("\nENGINE-WISE ALERT DISTRIBUTION")
+print("-" * 45)
+
+print(
+    engine_alerts["engine"].value_counts()
+)
+
+print("\nTotal raw alerts:", len(engine_alerts))
+
+
+# =============================================
+# 7. DETERMINISTIC ALERT CORRELATION
+# =============================================
+
+correlated_alerts = correlate_alerts(
+    engine_alerts
+)
+
+correlated_alerts.to_csv(
+    ALERTS_DIR / "test_correlated_alerts.csv",
+    index=False
+)
+
+print("Total correlated alerts:", len(correlated_alerts))
+
+
+# =============================================
+# 8. APPLY FIXED SEVERITY THRESHOLD
+# =============================================
+
+prioritized_alerts = correlated_alerts[
+    correlated_alerts["final_severity"]
+    >= severity_threshold
+].copy()
+
+prioritized_alerts.to_csv(
+    ALERTS_DIR / "test_prioritized_alerts.csv",
+    index=False
+)
+
+print("Total prioritized alerts:", len(prioritized_alerts))
+
+
+# =============================================
+# 9. EVALUATE INDIVIDUAL ENGINES
+# =============================================
+
+results = []
+
+engines = [
+    "Snort-like",
+    "Suricata-like",
+    "Zeek-like"
 ]
 
-dataset = pd.concat(
-    [pd.read_csv(path) for path in PROCESSED_DATASETS],
-    ignore_index=True
-)
-if "Label" not in dataset:
-    raise ValueError("Processed datasets must include their ground-truth Label column")
+for engine in engines:
 
-dataset["GT"] = dataset["Label"].str.upper().ne("BENIGN").astype(int)
-engine_alerts = pd.read_csv(ROOT_DIR / "backend" / "data" / "engine_alerts.csv")
-correlated_alerts = pd.read_csv(ROOT_DIR / "backend" / "data" / "correlated_alerts.csv")
+    individual_alerts = engine_alerts[
+        engine_alerts["engine"] == engine
+    ]
 
-print("Processed dataset rows:", len(dataset))
-print("Raw engine alerts:", len(engine_alerts))
-print("Correlated alerts:", len(correlated_alerts))
+    detected_ids = set(
+        individual_alerts["flow_id"]
+    )
 
+    metrics = evaluate_predictions(
+        testing_enriched,
+        detected_ids
+    )
 
-def valid_flow_ids(values):
-    flow_ids = pd.to_numeric(values, errors="coerce").dropna().astype(int).unique()
-    return flow_ids[(flow_ids >= 0) & (flow_ids < len(dataset))]
+    print_metrics(
+        engine.upper() + " TEST RESULTS",
+        metrics
+    )
 
-
-def calculate_metrics(detected_indices):
-    detected = pd.Series(False, index=dataset.index)
-    detected.loc[detected_indices] = True
-    truth = dataset["GT"].eq(1)
-
-    true_positive = int((detected & truth).sum())
-    false_positive = int((detected & ~truth).sum())
-    false_negative = int((~detected & truth).sum())
-    true_negative = int((~detected & ~truth).sum())
-    accuracy = (true_positive + true_negative) / len(dataset) if len(dataset) else 0
-    precision = true_positive / (true_positive + false_positive) if true_positive + false_positive else 0
-    recall = true_positive / (true_positive + false_negative) if true_positive + false_negative else 0
-    f1_score = 2 * precision * recall / (precision + recall) if precision + recall else 0
-
-    return {
-        "Accuracy": accuracy,
-        "Precision": precision,
-        "Recall": recall,
-        "F1-score": f1_score,
-        "TP": true_positive,
-        "FP": false_positive,
-        "FN": false_negative,
-        "TN": true_negative,
-    }
-
-
-baseline_indices = valid_flow_ids(engine_alerts["row_id"])
-
-severity_values = pd.to_numeric(correlated_alerts["final_severity"], errors="coerce")
-max_severity = int(severity_values.dropna().max()) if severity_values.notna().any() else 0
-
-threshold_results = []
-for threshold in range(0, max_severity + 1):
-    selected_correlated_alerts = correlated_alerts.loc[severity_values >= threshold]
-    correlated_indices = valid_flow_ids(selected_correlated_alerts["flow_id"])
-    metrics = calculate_metrics(correlated_indices)
-    threshold_results.append({
-        "Threshold": threshold,
+    results.append({
+        "System": engine,
         **metrics,
-        "Detected Flows": len(correlated_indices),
-        "Alert Events": len(selected_correlated_alerts),
+        "Alert Count": len(individual_alerts),
+        "Detected Flows": len(detected_ids)
     })
 
-threshold_summary = pd.DataFrame(threshold_results)
-if threshold_summary.empty:
-    best_threshold = 0
-    best_row = {
-        "Threshold": 0,
-        "Accuracy": 0,
-        "Precision": 0,
-        "Recall": 0,
-        "F1-score": 0,
-        "Detected Flows": 0,
-        "Alert Events": 0,
-        "TP": 0,
-        "FP": 0,
-        "FN": 0,
-        "TN": 0,
-    }
+
+# =============================================
+# 10. EVALUATE UNCORRELATED ENGINE UNION
+# =============================================
+
+baseline_ids = set(
+    engine_alerts["flow_id"]
+)
+
+baseline_metrics = evaluate_predictions(
+    testing_enriched,
+    baseline_ids
+)
+
+print_metrics(
+    "UNCORRELATED ENGINE UNION",
+    baseline_metrics
+)
+
+results.append({
+    "System": "Uncorrelated Engine Union",
+    **baseline_metrics,
+    "Alert Count": len(engine_alerts),
+    "Detected Flows": len(baseline_ids)
+})
+
+
+# =============================================
+# 11. EVALUATE PROPOSED SYSTEM
+# =============================================
+
+proposed_ids = set(
+    prioritized_alerts["flow_id"]
+)
+
+proposed_metrics = evaluate_predictions(
+    testing_enriched,
+    proposed_ids
+)
+
+print_metrics(
+    "PROPOSED CORRELATED SYSTEM",
+    proposed_metrics
+)
+
+results.append({
+    "System": "Proposed System",
+    **proposed_metrics,
+    "Alert Count": len(prioritized_alerts),
+    "Detected Flows": len(proposed_ids)
+})
+
+
+# =============================================
+# 12. CALCULATE ALERT REDUCTION
+# =============================================
+
+raw_count = len(engine_alerts)
+
+correlated_count = len(correlated_alerts)
+
+prioritized_count = len(prioritized_alerts)
+
+if raw_count > 0:
+
+    deduplication_reduction = (
+        (raw_count - correlated_count)
+        / raw_count
+    ) * 100
+
+    overall_reduction = (
+        (raw_count - prioritized_count)
+        / raw_count
+    ) * 100
+
 else:
-    best_row = threshold_summary.sort_values(
-        ["F1-score", "Recall", "Accuracy", "Precision"],
-        ascending=[False, False, False, False],
-    ).iloc[0].to_dict()
-    best_threshold = int(best_row["Threshold"])
 
-selected_correlated_alerts = correlated_alerts.loc[severity_values >= best_threshold]
-correlated_indices = valid_flow_ids(selected_correlated_alerts["flow_id"])
+    deduplication_reduction = 0
 
-summary = pd.DataFrame([
-    {
-        "System": "Uncorrelated Engine Baseline",
-        **calculate_metrics(baseline_indices),
-        "Detected Flows": len(baseline_indices),
-        "Alert Events": len(engine_alerts),
-    },
-    {
-        "System": f"Correlated Detection (best threshold = {best_threshold})",
-        **calculate_metrics(correlated_indices),
-        "Detected Flows": len(correlated_indices),
-        "Alert Events": len(selected_correlated_alerts),
-    },
-], columns=[
-    "System", "Accuracy", "Precision", "Recall", "F1-score",
-    "Detected Flows", "Alert Events", "TP", "FP", "FN", "TN"
-])
+    overall_reduction = 0
 
-alert_reduction = (
-    (len(engine_alerts) - len(selected_correlated_alerts)) / len(engine_alerts) * 100
-    if len(engine_alerts) else 0
-)
 
-print("\nCorrelated severity threshold sweep")
+print("\nALERT REDUCTION ANALYSIS")
+print("-" * 45)
+
+print("Raw engine alerts:", raw_count)
+
+print("Correlated alerts:", correlated_count)
+
+print("Prioritized alerts:", prioritized_count)
+
 print(
-    threshold_summary[["Threshold", "Accuracy", "Precision", "Recall", "F1-score", "Detected Flows", "Alert Events"]]
-    .to_string(index=False, float_format=lambda value: f"{value:.3f}")
+    "Duplicate alert reduction:",
+    round(deduplication_reduction, 2),
+    "%"
 )
-print(f"\nBest correlated threshold by F1-score: {best_threshold}")
+
 print(
-    pd.DataFrame([best_row])[["Threshold", "Accuracy", "Precision", "Recall", "F1-score", "Detected Flows", "Alert Events", "TP", "FP", "FN", "TN"]]
-    .to_string(index=False, float_format=lambda value: f"{value:.3f}")
+    "Overall alert event reduction:",
+    round(overall_reduction, 2),
+    "%"
 )
 
-print("\nEvaluation on aligned processed samples")
-print(summary.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
-print("Raw engine alert reduction after correlation (%):", round(alert_reduction, 2))
 
-summary.to_csv(ROOT_DIR / "backend" / "data" / "final_results_summary.csv", index=False)
-print("\nSTEP 5 COMPLETED SUCCESSFULLY!")
+# =============================================
+# 13. CATEGORY-WISE DETECTION ANALYSIS
+# =============================================
+
+category_results = testing_enriched[
+    ["flow_id", "category", "GT"]
+].copy()
+
+category_results["Baseline_Detected"] = (
+    category_results["flow_id"].isin(
+        baseline_ids
+    ).astype(int)
+)
+
+category_results["Proposed_Detected"] = (
+    category_results["flow_id"].isin(
+        proposed_ids
+    ).astype(int)
+)
+
+category_summary = category_results.groupby(
+    "category"
+).agg(
+    Total_Flows=("flow_id", "count"),
+    Baseline_Detected=("Baseline_Detected", "sum"),
+    Proposed_Detected=("Proposed_Detected", "sum")
+)
+
+category_summary["Proposed_Flagged_Percentage"] = (
+    category_summary["Proposed_Detected"]
+    / category_summary["Total_Flows"]
+    * 100
+).round(2)
+
+print("\nCATEGORY-WISE TEST RESULTS")
+print("-" * 45)
+
+print(category_summary.to_string())
+
+category_summary.to_csv(
+    ALERTS_DIR / "test_category_summary.csv"
+)
+
+category_results.to_csv(
+    ALERTS_DIR / "test_predictions.csv",
+    index=False
+)
+
+
+# =============================================
+# 14. FINAL PERFORMANCE COMPARISON
+# =============================================
+
+summary = pd.DataFrame(results)
+
+summary.to_csv(
+    ALERTS_DIR / "final_results_summary.csv",
+    index=False
+)
+
+display_columns = [
+    "System",
+    "Accuracy",
+    "Precision",
+    "Recall",
+    "F1-score",
+    "False Positive Rate",
+    "Alert Count"
+]
+
+print("\nFINAL PERFORMANCE COMPARISON")
+print("=" * 50)
+
+display_summary = summary[display_columns].copy()
+
+metric_columns = [
+    "Accuracy",
+    "Precision",
+    "Recall",
+    "F1-score",
+    "False Positive Rate"
+]
+
+display_summary[metric_columns] = (
+    display_summary[metric_columns] * 100
+).round(2)
+
+print(display_summary.to_string(index=False))
+
+
+# =============================================
+# 15. SAVE EVALUATION SUMMARY FOR BACKEND
+# =============================================
+
+run_summary = {
+    "evaluation_type": "Held-out testing",
+    "total_testing_flows": len(testing_enriched),
+    "benign_flows": int(
+        (testing_enriched["GT"] == 0).sum()
+    ),
+    "attack_flows": int(
+        (testing_enriched["GT"] == 1).sum()
+    ),
+    "severity_threshold": severity_threshold,
+    "agreement_bonus": AGREEMENT_BONUS,
+    "raw_alerts": raw_count,
+    "correlated_alerts": correlated_count,
+    "prioritized_alerts": prioritized_count,
+    "deduplication_reduction": round(
+        deduplication_reduction, 2
+    ),
+    "overall_alert_reduction": round(
+        overall_reduction, 2
+    )
+}
+
+with open(
+    ALERTS_DIR / "test_run_summary.json",
+    "w"
+) as file:
+
+    json.dump(
+        run_summary,
+        file,
+        indent=4
+    )
+
+print("\n" + "=" * 50)
+
+print("FINAL TESTING EVALUATION COMPLETED SUCCESSFULLY!")
+
+print("=" * 50)
