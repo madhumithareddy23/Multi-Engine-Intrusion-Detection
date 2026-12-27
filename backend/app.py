@@ -5,7 +5,10 @@ import json
 from datetime import datetime
 from threading import Lock
 import os
-
+from data_service import (
+    load_evaluation,
+    load_alerts
+)
 app = Flask(__name__)
 CORS(app)
 
@@ -259,6 +262,61 @@ def network_stats():
         return jsonify(stats)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+# =============================================
+# VERSION 2 EVALUATION API
+# =============================================
 
+@app.route("/api/v2/evaluation", methods=["GET"])
+def evaluation_v2():
+
+    try:
+
+        return jsonify(load_evaluation())
+
+    except (FileNotFoundError, ValueError):
+
+        return jsonify({
+            "error": "Evaluation data unavailable or inconsistent.",
+            "message": "Run the detection and evaluation pipeline."
+        }), 503
+
+
+# =============================================
+# VERSION 2 ALERTS API
+# =============================================
+
+@app.route("/api/v2/alerts", methods=["GET"])
+def alerts_v2():
+
+    stage = request.args.get(
+        "stage",
+        "prioritized"
+    )
+
+    if stage not in [
+        "raw",
+        "correlated",
+        "prioritized"
+    ]:
+
+        return jsonify({
+            "error": "Invalid alert stage"
+        }), 400
+
+    try:
+
+        alerts = load_alerts(stage)
+
+        return jsonify({
+            "stage": stage,
+            "count": len(alerts),
+            "alerts": alerts
+        })
+
+    except (FileNotFoundError, ValueError):
+
+        return jsonify({
+            "error": "Alert data unavailable"
+        }), 503
 if __name__ == "__main__":
     app.run(debug=True)
