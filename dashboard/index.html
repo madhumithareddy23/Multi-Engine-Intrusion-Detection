@@ -1,399 +1,972 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>IDS-SOC | Multi-Engine Intrusion Detection</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <title>IDS-SOC | Multi-Engine Intrusion Detection</title>
 
-  <!-- CSS -->
-  <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=2.3">
+    <script defer src="dashboard.js?v=2.3"></script>
 </head>
+
 <body>
 
-<!-- SIDEBAR -->
+<!-- ==================== SIDEBAR ==================== -->
+
 <aside class="sidebar">
-  <h2><i class="fa-solid fa-shield-halved"></i> IDS-SOC</h2>
-  <ul>
-    <li class="active" data-page="dashboard" onclick="switchPage('dashboard')">Dashboard</li>
-    <li data-page="alerts" onclick="switchPage('alerts')">Alerts</li>
-    <li data-page="correlation" onclick="switchPage('correlation')">Correlation</li>
-    <li data-page="forensics" onclick="switchPage('forensics')">Forensics</li>
-    <li data-page="network" onclick="switchPage('network')">Network Graph</li>
-    <li data-page="rules" onclick="switchPage('rules')">Alert Rules</li>
-    <li data-page="heatmap" onclick="switchPage('heatmap')">Statistics</li>
-  </ul>
+
+    <div class="brand">
+        <span class="brand-icon">⬡</span>
+        <div>
+            <strong>IDS<span>-SOC</span></strong>
+            <small>Multi-engine detection</small>
+        </div>
+    </div>
+
+    <div class="nav-label">MONITORING</div>
+
+    <nav aria-label="Dashboard navigation">
+
+        <button data-page="dashboard" class="nav active" aria-current="page">
+            <span>◫</span> Dashboard
+        </button>
+
+        <button data-page="alerts" class="nav">
+            <span>≡</span> Alerts
+        </button>
+
+        <button data-page="correlation" class="nav">
+            <span>⊞</span> Correlation
+        </button>
+
+        <button data-page="forensics" class="nav">
+            <span>⌕</span> Forensics
+        </button>
+
+        <button data-page="network" class="nav">
+            <span>◎</span> Network Graph
+        </button>
+
+        <button data-page="rules" class="nav">
+            <span>⚙</span> Alert Rules
+        </button>
+
+        <button data-page="heatmap" class="nav">
+            <span>▦</span> Statistics
+        </button>
+
+        <div class="nav-label">EXPERIMENTS</div>
+
+        <button data-page="evaluation" class="nav">
+            <span>▥</span> Evaluation
+        </button>
+
+        <button data-page="datasets" class="nav">
+            <span>⇧</span> Dataset Upload &amp; Runs
+        </button>
+
+    </nav>
+
+    <div class="sidebar-footer">
+        <span class="dot" id="sideDot"></span>
+        <span id="sideStatus">Connecting...</span>
+        <small>Offline analysis · Local Flask API</small>
+    </div>
+
 </aside>
 
-<!-- MAIN -->
+
+<!-- ==================== MAIN CONTENT ==================== -->
+
 <main class="main">
 
-  <!-- HEADER -->
-  <header class="header">
-    <h1 id="pageTitle">Multi-Engine Intrusion Detection Dashboard</h1>
-    <span class="status online">● Dataset Mode</span>
-  </header>
+    <header class="header">
 
-  <!-- DASHBOARD PAGE -->
-  <div id="dashboard-page" class="page active">
-    
-    <!-- THREAT LEVEL INDICATOR -->
-    <section class="threat-section">
-      <div class="threat-card">
-        <h3>⚠️ Current Threat Level</h3>
-        <div id="threatLevel" class="threat-level-display">
-          <div id="threatIndicator" style="width: 80px; height: 80px; border-radius: 50%; background: #FFD700; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 20px;">MEDIUM</div>
-          <p id="threatStatus" style="margin: 5px 0; font-size: 0.9rem; color: #ccc;">Analyzing threat pattern...</p>
-        </div>
-      </div>
-    </section>
+        <div>
+            <div class="eyebrow">SECURITY OPERATIONS CENTER</div>
 
-    <!-- KPI CARDS -->
-    <section class="kpis">
-      <div class="card">
-        <h3>Total Engine Alerts</h3>
-        <p id="engineAlertCount">0</p>
-      </div>
-      <div class="card purple">
-        <h3>Correlated Alerts</h3>
-        <p id="correlatedAlertCount">0</p>
-      </div>
-      <div class="card green">
-        <h3>Critical Alerts</h3>
-        <p id="criticalAlertCount">0</p>
-      </div>
-      <div class="card red">
-        <h3>Destination Ports</h3>
-        <p id="destinationPortCount">0</p>
-      </div>
-    </section>
+            <h1 id="pageTitle">Detection overview</h1>
 
-    <!-- ENGINE COMPARISON -->
-    <section class="engine-comparison">
-      <h3 style="color: #00d4ff; margin-bottom: 20px;">Engine Alert Breakdown</h3>
-      <div class="engine-cards">
-        <div class="engine-card snort">
-          <h4>🔴 Snort-like</h4>
-          <div class="engine-stat">
-            <span>Detections:</span>
-            <p id="snortCount">0</p>
-          </div>
-          <div class="engine-stat">
-            <span>Alert share:</span>
-            <p id="snortShare">0%</p>
-          </div>
+            <p id="pageSubtitle">
+                Network flow analysis and deterministic alert correlation
+            </p>
         </div>
-        <div class="engine-card suricata">
-          <h4>🟠 Suricata-like</h4>
-          <div class="engine-stat">
-            <span>Detections:</span>
-            <p id="suricataCount">0</p>
-          </div>
-          <div class="engine-stat">
-            <span>Alert share:</span>
-            <p id="suricataShare">0%</p>
-          </div>
-        </div>
-        <div class="engine-card zeek">
-          <h4>🔵 Zeek-like</h4>
-          <div class="engine-stat">
-            <span>Detections:</span>
-            <p id="zeekCount">0</p>
-          </div>
-          <div class="engine-stat">
-            <span>Alert share:</span>
-            <p id="zeekShare">0%</p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- CHARTS -->
-    <section class="charts">
-      <div class="chart-box">
-        <h3>Engine-Wise Alert Distribution</h3>
-        <canvas id="engineChart"></canvas>
-      </div>
-      <div class="chart-box">
-        <h3>Severity Distribution</h3>
-        <div class="compact-pie-chart">
-          <canvas id="severityChart"></canvas>
-        </div>
-      </div>
-    </section>
 
-  </div>
+        <div class="header-actions">
+            <button class="secondary" id="refreshButton">
+                ↻ Refresh
+            </button>
 
-  <!-- ALERTS PAGE -->
-  <div id="alerts-page" class="page">
-    <section class="content-section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-        <h2>Dataset Alert Replay</h2>
-        <div id="alertRecordCount" style="color: #00d4ff; font-weight: bold; font-size: 1.1rem;">0 alerts replayed</div>
-      </div>
+            <button class="primary" id="downloadButton" disabled>
+                ↓ Export report
+            </button>
+        </div>
 
-      <div class="replay-toolbar">
-        <button id="replayStartButton" onclick="startDatasetReplay()"><i class="fa-solid fa-play"></i> Start Replay</button>
-        <button id="replayPauseButton" onclick="toggleDatasetReplay()" disabled><i class="fa-solid fa-pause"></i> Pause</button>
-        <label class="replay-speed" for="replayInterval">Interval</label>
-        <select id="replayInterval" class="filter-select">
-          <option value="1000">1 second</option>
-          <option value="500">0.5 seconds</option>
-          <option value="200">0.2 seconds</option>
-        </select>
-      </div>
-      <p class="replay-note">Replays correlated alerts generated from the project datasets. Timestamps show simulated arrival time; no live traffic is captured.</p>
-      <div class="replay-summary" aria-live="polite">
-        <div><span>Status</span><strong id="replayState">Ready</strong></div>
-        <div><span>Last event received</span><strong id="replayLastEvent">-</strong></div>
-        <div><span>Progress</span><strong id="replayProgress">0 / 0</strong></div>
-      </div>
-      
-      <!-- SEARCH & FILTER -->
-      <div class="search-filter-section">
-        <input type="text" id="searchInput" placeholder="🔍 Search by Port, Engine, Rule..." class="search-input">
-        <select id="severityFilter" class="filter-select">
-          <option value="">All Severity Levels</option>
-          <option value="2">Medium (2)</option>
-          <option value="3">High (3)</option>
-          <option value="3.5">Critical (3.5+)</option>
-        </select>
-        <select id="engineFilter" class="filter-select">
-          <option value="">All Engines</option>
-          <option value="Snort-like">Snort-like</option>
-          <option value="Suricata-like">Suricata-like</option>
-          <option value="Zeek-like">Zeek-like</option>
-        </select>
-        <button onclick="resetFilters()" class="filter-reset">🔄 Reset</button>
-      </div>
-      
-      <div class="table-container">
-        <table id="alertsTable">
-          <thead>
-            <tr>
-              <th>Replay Received</th>
-              <th>Flow ID</th>
-              <th>Destination Port</th>
-              <th>Engines Triggered</th>
-              <th>Rules</th>
-              <th>Engine Count</th>
-              <th>Severity</th>
-            </tr>
-          </thead>
-          <tbody id="alertsTableBody">
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
+    </header>
 
-  <!-- CORRELATION PAGE -->
-  <div id="correlation-page" class="page">
-    <section class="content-section">
-      <h2>Correlation Analysis</h2>
-      <div class="stats-grid">
-        <div class="stat-card">
-          <h3>Total Correlated Alerts</h3>
-          <p id="corrAlertCount">0</p>
-        </div>
-        <div class="stat-card">
-          <h3>Average Engines per Alert</h3>
-          <p id="avgEngines">0</p>
-        </div>
-        <div class="stat-card">
-          <h3>Most Common Port</h3>
-          <p id="commonPort">-</p>
-        </div>
-        <div class="stat-card">
-          <h3>Avg Severity</h3>
-          <p id="avgSeverity">0</p>
-        </div>
-      </div>
-      <div class="chart-box full">
-        <h3>Correlation Heatmap</h3>
-        <div id="correlationHeatmap" class="correlation-heatmap" role="img" aria-label="Correlated alert counts by engine count and severity"></div>
-      </div>
-    </section>
-  </div>
 
-  <!-- FORENSICS PAGE -->
-  <div id="forensics-page" class="page">
-    <section class="content-section">
-      <h2>Forensic Analysis</h2>
-      
-      <!-- TOP TRIGGERED RULES -->
-      <div class="top-rules-section">
-        <h3 style="color: #00d4ff; margin-bottom: 15px;">🎯 Top Triggered Rules</h3>
-        <div id="topRulesContainer" class="rules-list">
-          <!-- Rules will be populated here -->
-        </div>
-      </div>
-      
-      <div class="forensics-grid">
-        <div class="forensic-card">
-          <h3>Top Targeted Ports</h3>
-          <canvas id="portsChart"></canvas>
-        </div>
-        <div class="forensic-card">
-          <h3>Engine Performance</h3>
-          <canvas id="enginePerformanceChart"></canvas>
-        </div>
-      </div>
-      <div class="alert-rules">
-        <h3>Triggered Rules</h3>
-        <div id="rulesContainer"></div>
-      </div>
-    </section>
-  </div>
+    <!-- ==================== ANALYSIS RUN SELECTOR ==================== -->
 
-  <!-- NETWORK TOPOLOGY PAGE -->
-  <div id="network-page" class="page">
-    <section class="content-section">
-      <h2>Network Topology Visualization</h2>
-      <div class="network-controls">
-        <button onclick="toggleNetworkFilter()">🔍 Filter by Severity</button>
-        <button onclick="resetNetworkGraph()">🔄 Reset View</button>
-        <span id="networkStats" style="color: #00d4ff; margin-left: 20px;"></span>
-      </div>
-      <div id="networkContainer" class="network-container"></div>
-      <div id="networkLegend" class="network-legend">
-        <div><span style="background: #ff4c4c;"></span> High Threat (Severity ≥ 3.5)</div>
-        <div><span style="background: #ff8c00;"></span> Medium (2-3.5)</div>
-        <div><span style="background: #00ff99;"></span> Low (< 2)</div>
-      </div>
-    </section>
-  </div>
+    <div class="run-bar">
 
-  <!-- CUSTOM ALERT RULES PAGE -->
-  <div id="rules-page" class="page">
-    <section class="content-section">
-      <h2>Custom Alert Rules Configuration</h2>
-      <div class="rules-config-container">
-        <div class="rules-form">
-          <h3>Create Custom Rule</h3>
-          <div class="form-group">
-            <label>Rule Name:</label>
-            <input type="text" id="ruleName" placeholder="e.g., SSH Brute Force Detection" class="form-input">
-          </div>
-          <div class="form-group">
-            <label>Target Port(s):</label>
-            <input type="text" id="rulePort" placeholder="e.g., 22, 80, 443 or 20-1024" class="form-input">
-          </div>
-          <div class="form-group">
-            <label>Protocol:</label>
-            <select id="ruleProtocol" class="form-select">
-              <option value="">Any</option>
-              <option value="TCP">TCP</option>
-              <option value="UDP">UDP</option>
-              <option value="ICMP">ICMP</option>
+        <div>
+            <label for="runSelect">Analysis run</label>
+
+            <select id="runSelect" disabled>
+                <option>Loading runs...</option>
             </select>
-          </div>
-          <div class="form-group">
-            <label>Severity Level (1-10):</label>
-            <input type="range" id="ruleSeverity" min="1" max="10" value="5" class="form-range">
-            <span id="severityValue" style="color: #00d4ff; margin-left: 10px;">5</span>
-          </div>
-          <div class="form-group">
-            <label>Min Engines Required:</label>
-            <select id="ruleEngineCount" class="form-select">
-              <option value="1">1 Engine</option>
-              <option value="2" selected>2 Engines</option>
-              <option value="3">All 3 Engines</option>
-            </select>
-          </div>
-          <button onclick="createRule()" class="btn-primary">➕ Create Rule</button>
         </div>
 
-        <div class="active-rules">
-          <h3>Active Rules</h3>
-          <div id="activeRulesList" class="rules-list-container">
-            <!-- Rules will populate here -->
-          </div>
+        <div class="run-info">
+            <span id="runType">—</span>
+            <small id="runDate">—</small>
         </div>
-      </div>
 
-      <div class="rules-statistics">
-        <h3 style="color: #00d4ff; margin-bottom: 15px;">Rule Statistics</h3>
-        <div class="rule-stats-grid">
-          <div class="stat-box">
-            <p id="totalRulesCount">0</p>
-            <span>Active Rules</span>
-          </div>
-          <div class="stat-box">
-            <p id="rulesTriggeredCount">0</p>
-            <span>Triggered Rules</span>
-          </div>
-          <div class="stat-box">
-            <p id="avgRuleScore">0</p>
-            <span>Avg Rule Score</span>
-          </div>
-          <div class="stat-box">
-            <p id="ruleEffectiveness">0%</p>
-            <span>Rule Effectiveness</span>
-          </div>
+        <span class="pill" id="apiStatus">
+            Connecting...
+        </span>
+
+    </div>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <div id="loadError" class="error-box" role="alert" hidden></div>
+
+    <div id="loading" class="loading" role="status">
+        Loading stored analysis...
+    </div>
+
+
+    <div id="workspace" hidden>
+
+
+        <!-- ==================== PAGE 1: DASHBOARD ==================== -->
+
+        <section class="page active" id="dashboard-page">
+
+            <div class="kpis" id="overviewKpis"></div>
+
+            <div class="two-col">
+
+                <article class="panel">
+
+                    <div class="section-head">
+                        <div>
+                            <h2>Alert processing pipeline</h2>
+                            <p>
+                                Raw events → Grouped flows → Prioritized alerts
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="pipelineBars"></div>
+
+                    <div id="pipelineNote" class="annotation"></div>
+
+                </article>
+
+                <article class="panel">
+
+                    <div class="section-head">
+                        <div>
+                            <h2>Evaluation snapshot</h2>
+                            <p>Proposed configuration · Selected run</p>
+                        </div>
+                    </div>
+
+                    <div id="metricSnapshot" class="mini-grid"></div>
+
+                    <button class="text-button" data-go="evaluation">
+                        View full evaluation →
+                    </button>
+
+                </article>
+
+            </div>
+
+
+
+
+
+
+
+            <!-- Charts -->
+
+            <div class="two-col">
+
+                <article class="panel">
+
+                    <h2>Engine alert distribution</h2>
+
+                    <p class="muted">Raw rule-trigger events</p>
+
+                    <div id="engineBars"></div>
+
+                </article>
+
+                <article class="panel">
+
+                    <h2>Severity distribution</h2>
+
+                    <p class="muted">All correlated flows</p>
+
+                    <div id="severityDonut" class="donut-layout"></div>
+
+                </article>
+
+            </div>
+
+
+            <!-- Priority Alerts -->
+
+            <article class="panel">
+
+                <div class="section-head">
+
+                    <div>
+                        <h2>Highest-priority alert records</h2>
+                        <p>
+                            Up to five stored prioritized flows,
+                            sorted by severity
+                        </p>
+                    </div>
+
+                    <button class="text-button" data-go="alerts">
+                        View alerts →
+                    </button>
+
+                </div>
+
+                <div id="recentAlerts"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================== PAGE 2: ALERTS ==================== -->
+
+        <section class="page" id="alerts-page">
+
+            <article class="panel">
+
+                <div class="section-head">
+
+                    <div>
+                        <h2>Alert investigation</h2>
+                        <p>
+                            Inspect stored flow records and rule evidence.
+                        </p>
+                    </div>
+
+                    <button class="secondary" id="exportAlerts">
+                        ↓ Export filtered CSV
+                    </button>
+
+                </div>
+
+                <div class="toolbar">
+
+                    <label>
+                        Stage
+                        <select id="alertStage">
+                            <option value="prioritized">
+                                Prioritized
+                            </option>
+                            <option value="correlated">
+                                Correlated
+                            </option>
+                            <option value="raw">
+                                Raw engine events
+                            </option>
+                        </select>
+                    </label>
+
+                    <label class="grow">
+                        Search
+                        <input id="alertSearch"
+                               placeholder="Flow, port, engine, rule or evidence">
+                    </label>
+
+                    <label>
+                        Severity
+                        <select id="severityFilter">
+                            <option value="">All levels</option>
+                            <option>CRITICAL</option>
+                            <option>HIGH</option>
+                            <option>MEDIUM</option>
+                            <option>LOW</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Engine
+                        <select id="engineFilter">
+                            <option value="">All engines</option>
+                            <option>Snort-like</option>
+                            <option>Suricata-like</option>
+                            <option>Zeek-like</option>
+                        </select>
+                    </label>
+
+                    <button class="secondary" id="clearFilters">
+                        Reset
+                    </button>
+
+                </div>
+
+                <div id="alertResults"></div>
+
+                <div class="pagination">
+
+                    <span id="alertPageInfo"></span>
+
+                    <button class="secondary" id="alertPrev">
+                        Previous
+                    </button>
+
+                    <button class="secondary" id="alertNext">
+                        Next
+                    </button>
+
+                </div>
+
+            </article>
+
+
+            <!-- Dataset Replay -->
+
+            <article class="panel">
+
+                <div class="section-head">
+
+                    <div>
+                        <h2>Dataset alert replay</h2>
+
+                        <p>
+                            Replay stored prioritized flows in sequence.
+                            No live packet capture or original capture timestamps.
+                        </p>
+                    </div>
+
+                    <span class="pill neutral" id="replayState">
+                        Ready
+                    </span>
+
+                </div>
+
+                <div class="toolbar">
+
+                    <button class="primary" id="replayStart">
+                        ▶ Start / Resume
+                    </button>
+
+                    <button class="secondary" id="replayPause" disabled>
+                        Ⅱ Pause
+                    </button>
+
+                    <button class="secondary" id="replayReset">
+                        ↻ Reset
+                    </button>
+
+                    <label>
+                        Interval
+                        <select id="replayInterval">
+                            <option value="1000">1 second</option>
+                            <option value="500">0.5 seconds</option>
+                            <option value="200">0.2 seconds</option>
+                        </select>
+                    </label>
+
+                </div>
+
+                <div class="progress">
+                    <div id="replayFill"></div>
+                </div>
+
+                <p id="replayProgress" class="muted">
+                    0 / 0 alerts
+                </p>
+
+                <div id="replayTable"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================== PAGE 3: CORRELATION ==================== -->
+
+        <section class="page" id="correlation-page">
+
+            <div class="kpis" id="correlationKpis"></div>
+
+            <div class="two-col">
+
+                <article class="panel">
+
+                    <h2>Engine agreement</h2>
+
+                    <p class="muted">
+                        Number of distinct engines contributing
+                        to each correlated alert
+                    </p>
+
+                    <div id="agreementBars"></div>
+
+                </article>
+
+                <article class="panel">
+
+                    <h2>Deterministic severity scoring</h2>
+
+                    <p class="formula">
+                        Final severity = max(engine severities)
+                        + bonus × (distinct engines − 1)
+                    </p>
+
+                    <div id="scoreConfig" class="mini-grid"></div>
+
+                    <p class="annotation">
+                        Grouping removes duplicate events.
+                        The threshold subsequently filters grouped records,
+                        which can also remove true detections.
+                    </p>
+
+                </article>
+
+            </div>
+
+            <article class="panel">
+
+                <h2>Agreement × severity</h2>
+
+                <p class="muted">
+                    Counts of correlated flows by engine agreement
+                    and final severity level
+                </p>
+
+                <div id="agreementHeatmap"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================== PAGE 4: FORENSICS ==================== -->
+
+        <section class="page" id="forensics-page">
+
+            <div class="two-col">
+
+                <article class="panel">
+
+                    <h2>Top triggered rules</h2>
+
+                    <p class="muted">
+                        Raw events · Eight most frequent rule names
+                    </p>
+
+                    <div id="ruleBars"></div>
+
+                </article>
+
+                <article class="panel">
+
+                    <h2>Flagged destination ports</h2>
+
+                    <p class="muted">
+                        Correlated flows · Eight most frequently flagged ports
+                    </p>
+
+                    <div id="portBars"></div>
+
+                </article>
+
+            </div>
+
+            <article class="panel">
+
+                <h2>Rule evidence</h2>
+
+                <p class="muted">
+                    Select a rule to inspect its actual engine-event evidence.
+                </p>
+
+                <div class="toolbar">
+
+                    <label class="grow">
+                        Triggered rule
+                        <select id="forensicRule"></select>
+                    </label>
+
+                </div>
+
+                <div id="ruleEvidence"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================== PAGE 5: NETWORK GRAPH ==================== -->
+
+        <section class="page" id="network-page">
+
+            <article class="panel">
+
+                <div class="section-head">
+
+                    <div>
+                        <h2>Flow-to-port relationships</h2>
+
+                        <p>
+                            Stored correlated flow IDs connected to their
+                            destination ports. This is not an IP-level
+                            network topology.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div class="toolbar">
+
+                    <label>
+                        Destination port
+                        <select id="graphPort"></select>
+                    </label>
+
+                    <label>
+                        Severity
+
+                        <select id="graphSeverity">
+                            <option value="">All levels</option>
+                            <option>CRITICAL</option>
+                            <option>HIGH</option>
+                            <option>MEDIUM</option>
+                            <option>LOW</option>
+                        </select>
+
+                    </label>
+
+                </div>
+                <div class="network-analytics">
+
+                    <h3>Engine-to-Port Relationship Map</h3>
+                    <p class="muted">
+                        Connections represent contributing engines
+                        and flagged destination ports.
+                        Thicker connections indicate more matching flows.
+                    </p>
+                    <canvas
+                        id="networkCanvas"
+                        width="1120"
+                        height="460"
+                        role="img"
+                        aria-label="Engine to destination port relationships">
+                    </canvas>
+
+                    <p id="networkMapNote" class="annotation"></p>
+
+                    <h3>Engine × Destination Port Heatmap</h3>
+                    <p class="muted">
+                        Correlated flow counts for each contributing engine.
+                    </p>
+
+                    <div id="networkEnginePortHeatmap"></div>
+
+                    <h3 class="network-detail-title">
+                        Individual Flow Investigation
+                    </h3>
+
+                </div>
+                <div id="graphLegend" class="legend"></div>
+
+                <div id="graphView" class="network-graph"></div>
+
+                <p id="graphNote" class="annotation"></p>
+
+                <div id="graphDetail"
+                     class="detail-box"
+                     aria-live="polite">
+
+                    Select a flow to inspect its evidence.
+
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================== PAGE 6: ALERT RULES ==================== -->
+
+        <section class="page" id="rules-page">
+
+            <div class="two-col rule-layout">
+
+                <article class="panel">
+
+                    <h2 id="ruleFormTitle">Create triage rule</h2>
+
+                    <p class="muted">
+                        Saved in MySQL. Rules filter existing correlated
+                        alerts; they do not rerun or modify detection.
+                    </p>
+
+                    <form id="ruleForm">
+
+                        <label>
+                            Rule name
+
+                            <input id="ruleName"
+                                   required
+                                   maxlength="120"
+                                   placeholder="High priority web traffic">
+                        </label>
+
+                        <label>
+                            Destination port (optional)
+
+                            <input id="rulePort"
+                                   type="number"
+                                   min="0"
+                                   max="65535"
+                                   step="1"
+                                   placeholder="Any port">
+                        </label>
+
+                        <div class="two-inputs">
+
+                            <label>
+                                Minimum severity
+
+                                <input id="ruleSeverity"
+                                       required
+                                       type="number"
+                                       min="1"
+                                       max="4"
+                                       step="0.5"
+                                       value="3">
+                            </label>
+
+                            <label>
+                                Minimum engines
+
+                                <input id="ruleEngines"
+                                       required
+                                       type="number"
+                                       min="1"
+                                       max="3"
+                                       step="1"
+                                       value="1">
+                            </label>
+
+                        </div>
+
+                        <label class="check">
+                            <input id="ruleEnabled"
+                                   type="checkbox"
+                                   checked>
+
+                            Enabled
+                        </label>
+
+                        <div class="toolbar">
+
+                            <button class="primary"
+                                    type="submit"
+                                    id="saveRule">
+
+                                Save rule
+
+                            </button>
+
+                            <button class="secondary"
+                                    type="button"
+                                    id="cancelRule"
+                                    hidden>
+
+                                Cancel edit
+
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                    <p id="ruleMessage"
+                       class="muted"
+                       role="status">
+                    </p>
+
+                </article>
+
+
+                <!-- Stored Rules -->
+
+                <article class="panel">
+
+                    <div class="section-head">
+
+                        <div>
+                            <h2>Saved alert rules</h2>
+
+                            <p>
+                                Evaluate rules against the selected analysis run
+                            </p>
+                        </div>
+
+                        <button class="secondary" id="refreshRules">
+                            ↻
+                        </button>
+
+                    </div>
+
+                    <div id="ruleList"></div>
+
+                </article>
+
+            </div>
+
+
+            <!-- Rule Evaluation Output -->
+
+            <article class="panel">
+
+                <h2>Rule evaluation results</h2>
+
+                <p id="ruleEvalSummary" class="muted">
+                    Select Evaluate on a saved enabled rule.
+                </p>
+
+                <div id="ruleEvalMatches"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- ==================== PAGE 7: STATISTICS ==================== -->
+
+        <section class="page" id="heatmap-page">
+
+            <article class="panel">
+
+                <h2>Port × Severity Heatmap</h2>
+
+                <p class="muted">
+                    Top ten flagged destination ports across correlated flows
+                </p>
+
+                <div id="portHeatmap"></div>
+
+            </article>
+
+            <article class="panel">
+
+                <h2>Severity distribution by contributing engine</h2>
+
+                <p class="muted">
+                    Correlated flow counts per contributing engine.
+                    A flow can appear in multiple rows.
+                </p>
+
+                <div id="engineHeatmap"></div>
+
+            </article>
+
+
+
+        </section>
+
+
+        <!-- ==================== PAGE 8: EVALUATION ==================== -->
+
+        <section class="page" id="evaluation-page">
+
+            <div class="kpis" id="evaluationKpis"></div>
+
+            <article class="panel">
+
+                <div class="section-head">
+
+                    <div>
+                        <h2>Performance comparison</h2>
+
+                        <p>
+                            Binary flow detection metrics using
+                            supplied ground-truth labels.
+                        </p>
+                    </div>
+
+                    <span class="pill neutral" id="evalType">—</span>
+
+                </div>
+
+                <div id="metricsTable"></div>
+
+                <div id="evaluationNote" class="annotation"></div>
+
+            </article>
+
+            <div class="two-col evaluation-chart-layout">
+
+                <article class="panel">
+
+                    <h2>Classification metrics</h2>
+
+                    <p class="muted">
+                        Uncorrelated union vs proposed prioritized alerts.
+                        Lower false positive rate is better.
+                    </p>
+
+                    <div id="metricsBars"></div>
+
+                </article>
+
+                <article class="panel">
+
+                    <h2>Proposed confusion matrix</h2>
+
+                    <p class="muted">
+                        Actual class vs detection decision
+                    </p>
+
+                    <div id="confusionMatrix"></div>
+
+                </article>
+
+            </div>
+
+            <article class="panel">
+
+                <h2>Label-wise detection coverage</h2>
+
+                <p class="muted">
+                    Percentage of flows flagged, by actual dataset label.
+                    Not predicted attack-type classification.
+                </p>
+
+                <div id="categoryTable"></div>
+
+            </article>
+
+        </section>
+
+    </div>
+
+
+    <!-- ==================== PAGE 9: DATASET UPLOAD ==================== -->
+
+    <section class="page" id="datasets-page">
+
+        <div class="two-col">
+
+            <article class="panel">
+
+                <h2>Analyze a CSV dataset</h2>
+
+                <p class="muted">
+                    Upload up to 5,000 flow records (10 MB).
+                    The server applies fixed calibrated detection rules
+                    and saves a new analysis run to MySQL.
+                </p>
+
+                <form id="uploadForm">
+
+                    <label class="file-drop" for="datasetFile">
+
+                        <strong>⇧ Select flow CSV</strong>
+
+                        <span id="fileName">No file selected</span>
+
+                    </label>
+
+                    <input type="file"
+                           id="datasetFile"
+                           accept=".csv,text/csv"
+                           required>
+
+                    <button type="submit"
+                            class="primary"
+                            id="uploadButton">
+
+                        Analyze &amp; save run
+
+                    </button>
+
+                </form>
+
+                <p id="uploadMessage"
+                   role="status"
+                   class="muted">
+                </p>
+
+            </article>
+
+            <article class="panel">
+
+                <h2>Input requirements</h2>
+
+                <p class="muted">
+                    Use your enriched CICIDS2017-format flow CSV.
+                    The ground-truth Label column is optional.
+                    Unlabeled inputs produce alerts but no classification
+                    metrics. PCAP files and live traffic are not supported here.
+                </p>
+
+                <details>
+
+                    <summary>18 required feature columns</summary>
+
+                    <ul id="featureList" class="feature-list"></ul>
+
+                </details>
+
+                <p class="annotation">
+
+                    For a demo, upload
+
+                    <code>
+                        processed_data_v2/experiment/testing_enriched.csv
+                    </code>
+
+                    from your local project. This replays an existing
+                    test set, not an independent validation.
+
+                </p>
+
+            </article>
+
         </div>
-      </div>
+
+
+        <!-- Run History -->
+
+        <article class="panel">
+
+            <h2>Analysis run history</h2>
+
+            <p class="muted">
+                Choose a stored run to view its own metrics,
+                alerts and charts.
+            </p>
+
+            <div id="runsTable"></div>
+
+        </article>
+
     </section>
-  </div>
 
-  <!-- ADVANCED STATISTICS & HEATMAPS PAGE -->
-  <div id="heatmap-page" class="page">
-    <section class="content-section">
-      <h2>Advanced Statistics & Heatmaps</h2>
-      <div class="heatmap-controls">
-        <select id="heatmapType" onchange="updateHeatmapView()" class="heatmap-select">
-          <option value="port-protocol">Port vs Protocol Heatmap</option>
-          <option value="srcip-port">Source IP vs Port Heatmap</option>
-          <option value="severity-engine">Severity vs Engine Heatmap</option>
-          <option value="time-severity">Time Pattern Analysis</option>
-        </select>
-      </div>
 
-      <div class="heatmap-container">
-        <canvas id="heatmapChart" style="max-height: 400px;"></canvas>
-      </div>
+    <!-- ==================== FOOTER ==================== -->
 
-      <div class="statistics-grid">
-        <div class="stat-card-large">
-          <h3>Protocol Distribution</h3>
-          <div class="compact-pie-chart">
-            <canvas id="protocolChart"></canvas>
-          </div>
-        </div>
-        <div class="stat-card-large">
-          <h3>Attack Vector Analysis</h3>
-          <canvas id="vectorChart"></canvas>
-        </div>
-      </div>
-
-      <div class="advanced-stats">
-        <h3 style="color: #00d4ff; margin-bottom: 15px;">📊 Detailed Network Statistics</h3>
-        <div class="stats-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Metric</th>
-                <th>Value</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="statsTableBody">
-              <!-- Stats will populate here -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </div>
+    <footer>
+        IDS-SOC · Deterministic flow analysis · Offline research prototype
+    </footer>
 
 </main>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
-<link href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css" rel="stylesheet" />
-<script src="dashboard.js"></script>
 </body>
 </html>

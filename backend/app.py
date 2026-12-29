@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, send_file, request
+from flask import Flask, jsonify, send_file, request, send_from_directory
 from flask_cors import CORS
 import pandas as pd
 import json
@@ -23,7 +23,9 @@ app.register_blueprint(upload_api)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(BASE_DIR, "data") + os.sep
-
+DASHBOARD_DIR = os.path.abspath(
+    os.path.join(BASE_DIR, "..", "dashboard")
+)
 # In-memory storage for custom rules
 custom_rules = []
 replay_lock = Lock()
@@ -417,6 +419,27 @@ def analysis_runs_v2():
         return jsonify({
             "error": "Database unavailable"
         }), 503
+
+# =============================================
+# SERVE SOC DASHBOARD
+# =============================================
+
+@app.route("/dashboard/")
+def serve_dashboard():
+
+    return send_from_directory(
+        DASHBOARD_DIR,
+        "index.html"
+    )
+
+
+@app.route("/dashboard/<path:filename>")
+def serve_dashboard_assets(filename):
+
+    return send_from_directory(
+        DASHBOARD_DIR,
+        filename
+    )
     
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)
