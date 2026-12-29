@@ -30,8 +30,20 @@ venv/
 .DS_Store
 Thumbs.db
 
+# Processed network traffic datasets
 /processed_data_v2/
-/alerts_v2/
+
+# Generated experimental outputs
+/alerts_v2/*
+
+# Retain calibrated detection configuration
+!/alerts_v2/engine_thresholds.json
+!/alerts_v2/correlation_config.json
+
+# Retain aggregate evaluation results
+!/alerts_v2/final_results_summary.csv
+!/alerts_v2/test_category_summary.csv
+!/alerts_v2/test_run_summary.json
 
 # Protect actual database credentials
 /backend/.env

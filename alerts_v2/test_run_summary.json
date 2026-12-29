@@ -1,0 +1,13 @@
+{
+    "evaluation_type": "Held-out testing",
+    "total_testing_flows": 315,
+    "benign_flows": 209,
+    "attack_flows": 106,
+    "severity_threshold": 3.0,
+    "agreement_bonus": 0.5,
+    "raw_alerts": 313,
+    "correlated_alerts": 127,
+    "prioritized_alerts": 101,
+    "deduplication_reduction": 59.42,
+    "overall_alert_reduction": 67.73
+}

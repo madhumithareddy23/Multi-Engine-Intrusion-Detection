@@ -1,0 +1,6 @@
+{
+    "agreement_bonus": 0.5,
+    "severity_threshold": 3.0,
+    "selection_metric": "F1-score",
+    "selected_using": "tuning_dataset"
+}

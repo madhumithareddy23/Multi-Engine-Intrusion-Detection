@@ -1,0 +1,6 @@
+category,Total_Flows,Baseline_Detected,Proposed_Detected,Proposed_Flagged_Percentage
+BENIGN,209,27,2,0.96
+PORTSCAN,53,53,53,100.0
+WEB_BRUTE_FORCE,30,28,27,90.0
+WEB_SQL_INJECTION,3,0,0,0.0
+WEB_XSS,20,19,19,95.0
